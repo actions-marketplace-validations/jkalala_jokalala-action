@@ -1,0 +1,54 @@
+name: Test action
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create fixtures
+        shell: bash
+        run: |
+          node .github/fixtures.js
+
+      - name: Scan clean file
+        id: clean
+        uses: ./
+        with:
+          working-directory: fixtures
+          files: clean.py
+          upload-artifact: 'false'
+
+      - name: Scan vulnerable file
+        id: vulnerable
+        uses: ./
+        continue-on-error: true
+        with:
+          working-directory: fixtures
+          files: bad.py
+          upload-artifact: 'false'
+
+      - name: Verify results
+        shell: bash
+        env:
+          CLEAN_CODE: ${{ steps.clean.outputs.exit-code }}
+          BAD_CODE: ${{ steps.vulnerable.outputs.exit-code }}
+          BAD_OUTCOME: ${{ steps.vulnerable.outcome }}
+        run: |
+          echo "clean=$CLEAN_CODE vulnerable=$BAD_CODE outcome=$BAD_OUTCOME"
+          test "$CLEAN_CODE" = "0"
+          test "$BAD_CODE" = "1"
+          test "$BAD_OUTCOME" = "failure"

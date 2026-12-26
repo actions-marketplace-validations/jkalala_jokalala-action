@@ -1,0 +1,147 @@
+name: 'Jokalala CLI Scan'
+description: 'Scan source code for security vulnerabilities with jokalala-cli and produce SARIF results'
+author: 'JOKALALA TECNOLOGIAS'
+
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  files:
+    description: 'Paths or globs to scan, separated by spaces. Use one path per line for paths containing spaces.'
+    required: false
+    default: '.'
+  fail-on:
+    description: 'Fail when issues at or above this severity are found (low|medium|high|critical).'
+    required: false
+    default: 'high'
+  backend:
+    description: 'Analysis backend: rust (local, no API key required) or cloud (requires api-key).'
+    required: false
+    default: 'rust'
+  offline:
+    description: 'Run the local analyzer without sending scan data over the network.'
+    required: false
+    default: 'false'
+  no-llm:
+    description: 'Disable LLM analysis. Defaults to true for rust and false for cloud.'
+    required: false
+    default: ''
+  sca:
+    description: 'Enable third-party dependency auditing through OSV.'
+    required: false
+    default: 'false'
+  api-key:
+    description: 'Jokalala cloud API key. Store it in a repository secret.'
+    required: false
+    default: ''
+  api-url:
+    description: 'Cloud API base URL.'
+    required: false
+    default: 'https://jokalala.com'
+  cli-version:
+    description: 'Version of the jokalala-cli npm package to install.'
+    required: false
+    default: '0.4.2'
+  diff-base:
+    description: 'Trusted Git revision from which to read scanner policy. Detected automatically when empty.'
+    required: false
+    default: ''
+  allow-worktree-policy:
+    description: 'Read scanner policy and suppressions from the current working tree. Use only for trusted code.'
+    required: false
+    default: 'false'
+  allow-empty:
+    description: 'Succeed when no supported source files are found.'
+    required: false
+    default: 'false'
+  sarif-file:
+    description: 'Path to write SARIF results, relative to working-directory.'
+    required: false
+    default: 'jokalala-results.sarif'
+  upload-sarif:
+    description: 'Upload SARIF to GitHub Code Scanning. Requires security-events: write.'
+    required: false
+    default: 'false'
+  upload-artifact:
+    description: 'Save the SARIF report as a workflow artifact.'
+    required: false
+    default: 'true'
+  working-directory:
+    description: 'Working directory for the scan.'
+    required: false
+    default: '.'
+
+outputs:
+  sarif-file:
+    description: 'Absolute path to the generated SARIF file.'
+    value: ${{ steps.scan.outputs.sarif-file }}
+  exit-code:
+    description: 'Scan process exit code.'
+    value: ${{ steps.scan.outputs.exit-code }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+
+    - name: Install jokalala-cli
+      id: install
+      shell: bash
+      env:
+        JK_ACTION_PATH: ${{ github.action_path }}
+        JK_CLI_VERSION: ${{ inputs.cli-version }}
+      run: node "$JK_ACTION_PATH/run.js" install
+
+    - name: Run security scan
+      id: scan
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        JK_ACTION_PATH: ${{ github.action_path }}
+        JK_CLI: ${{ steps.install.outputs.cli }}
+        JK_FILES: ${{ inputs.files }}
+        JK_FAIL_ON: ${{ inputs.fail-on }}
+        JK_BACKEND: ${{ inputs.backend }}
+        JK_OFFLINE: ${{ inputs.offline }}
+        JK_NO_LLM: ${{ inputs.no-llm }}
+        JK_SCA: ${{ inputs.sca }}
+        JK_DIFF_BASE: ${{ inputs.diff-base }}
+        JK_ALLOW_WORKTREE_POLICY: ${{ inputs.allow-worktree-policy }}
+        JK_ALLOW_EMPTY: ${{ inputs.allow-empty }}
+        JK_SARIF_FILE: ${{ inputs.sarif-file }}
+        JK_UPLOAD_SARIF: ${{ inputs.upload-sarif }}
+        JK_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        JK_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        JK_MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        JK_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'true' || 'false' }}
+        JOKALALA_API_KEY: ${{ inputs.api-key }}
+        JOKALALA_API_URL: ${{ inputs.api-url }}
+      run: node "$JK_ACTION_PATH/run.js" scan
+
+    - name: Save SARIF artifact
+      if: ${{ !cancelled() && inputs.upload-artifact == 'true' && steps.scan.outputs.has-report == 'true' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.scan.outputs.artifact-name }}
+        path: ${{ steps.scan.outputs.sarif-file }}
+        if-no-files-found: error
+
+    - name: Upload SARIF to GitHub Code Scanning
+      if: ${{ !cancelled() && steps.scan.outputs.upload-sarif == 'true' }}
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif-file }}
+        category: jokalala-cli
+        wait-for-processing: false
+
+    - name: Enforce security gate
+      if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      shell: bash
+      env:
+        JK_ACTION_PATH: ${{ github.action_path }}
+        JK_EXIT_CODE: ${{ steps.scan.outputs.exit-code }}
+      run: node "$JK_ACTION_PATH/run.js" finish
