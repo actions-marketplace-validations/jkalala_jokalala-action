@@ -1,0 +1,28 @@
+name: Update major tag
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  move-major-tag:
+    if: ${{ !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v1.') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Point v1 at the published release
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          sha=$(git rev-parse "${TAG}^{commit}")
+          git tag -f v1 "$sha"
+          git push origin refs/tags/v1 --force
+          echo "v1 now points at ${sha}"

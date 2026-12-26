@@ -39,7 +39,8 @@ jobs:
         with:
           working-directory: fixtures
           files: bad.py
-          upload-artifact: 'false'
+          upload-artifact: 'true'
+          sarif-file: failing-results.sarif
 
       - name: Verify results
         shell: bash
@@ -47,8 +48,90 @@ jobs:
           CLEAN_CODE: ${{ steps.clean.outputs.exit-code }}
           BAD_CODE: ${{ steps.vulnerable.outputs.exit-code }}
           BAD_OUTCOME: ${{ steps.vulnerable.outcome }}
+          BAD_REPORT: ${{ steps.vulnerable.outputs.sarif-file }}
         run: |
           echo "clean=$CLEAN_CODE vulnerable=$BAD_CODE outcome=$BAD_OUTCOME"
           test "$CLEAN_CODE" = "0"
           test "$BAD_CODE" = "1"
           test "$BAD_OUTCOME" = "failure"
+          test -f "$BAD_REPORT"
+          node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if (!r.runs?.[0]?.results?.length) process.exit(1)" "$BAD_REPORT"
+
+  code-scanning:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create fixtures
+        run: node .github/fixtures.js
+
+      - name: Scan vulnerable file and upload SARIF
+        id: scan
+        uses: ./
+        continue-on-error: true
+        with:
+          working-directory: fixtures
+          files: bad.py
+          upload-sarif: 'true'
+          upload-artifact: 'true'
+          sarif-file: code-scanning.sarif
+
+      - name: Verify failing scan still produced a report
+        env:
+          SCAN_CODE: ${{ steps.scan.outputs.exit-code }}
+          SCAN_REPORT: ${{ steps.scan.outputs.sarif-file }}
+        run: |
+          test "$SCAN_CODE" = "1"
+          test -f "$SCAN_REPORT"
+          test "${{ steps.scan.outputs.upload-sarif }}" = "true"
+
+      - name: Confirm Code Scanning accepted the report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if gh api "repos/${GITHUB_REPOSITORY}/code-scanning/analyses?ref=${GITHUB_REF}&per_page=5" --jq '.[].commit_sha' | grep -q "${GITHUB_SHA}"; then
+              echo "Code Scanning analysis found for ${GITHUB_SHA}"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "No Code Scanning analysis found for ${GITHUB_SHA}"
+          exit 1
+
+  fork-upload:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create fixtures
+        run: node .github/fixtures.js
+
+      - name: Scan vulnerable file on a fork pull request
+        id: scan
+        uses: ./
+        continue-on-error: true
+        with:
+          working-directory: fixtures
+          files: bad.py
+          upload-sarif: 'true'
+          upload-artifact: 'true'
+          sarif-file: fork-results.sarif
+
+      - name: Verify the fork scan kept its report and skipped Code Scanning
+        env:
+          SCAN_CODE: ${{ steps.scan.outputs.exit-code }}
+          SCAN_REPORT: ${{ steps.scan.outputs.sarif-file }}
+          UPLOAD: ${{ steps.scan.outputs.upload-sarif }}
+        run: |
+          test "$SCAN_CODE" = "1"
+          test -f "$SCAN_REPORT"
+          test "$UPLOAD" = "false"

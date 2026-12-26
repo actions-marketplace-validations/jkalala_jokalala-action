@@ -79,6 +79,9 @@ outputs:
   exit-code:
     description: 'Scan process exit code.'
     value: ${{ steps.scan.outputs.exit-code }}
+  upload-sarif:
+    description: 'Whether the action will upload the SARIF report to GitHub Code Scanning.'
+    value: ${{ steps.scan.outputs.upload-sarif }}
 
 runs:
   using: 'composite'

@@ -44,7 +44,11 @@ jobs:
           fail-on: high
 ```
 
-`@v1` follows the latest v1 release. For a fixed revision, pin the action to the commit of a release tag.
+`@v1` follows the latest v1 release. For stricter supply-chain control, pin the action to the full commit SHA of a release tag:
+
+```yaml
+- uses: jkalala/jokalala-action@0123456789abcdef0123456789abcdef01234567 # replace with the release commit
+```
 
 ## Upload to GitHub Code Scanning
 
@@ -149,6 +153,7 @@ Boolean inputs accept `true` or `false`.
 | --- | --- |
 | `sarif-file` | Absolute path to the SARIF report. |
 | `exit-code` | Scan result: `0` when the scan succeeds, `1` when findings meet the `fail-on` threshold, and another nonzero value when the scan cannot run. |
+| `upload-sarif` | `true` when the action will upload the report to GitHub Code Scanning. |
 
 The action step fails when `exit-code` is not `0`. Read the outputs from an earlier step with `id` if a later step needs them:
 
@@ -161,7 +166,11 @@ The action step fails when `exit-code` is not `0`. Read the outputs from an earl
 
 ## Time limits
 
-`jokalala-cli` 0.4.2 stops a single file after 15 seconds and a repository scan after 180 seconds. Files that hit those limits are recorded as incomplete. Large repositories can reach the repository limit. Narrow `files`, or scan packages in separate jobs, when a full-repository scan times out.
+`jokalala-cli` 0.4.2 stops a single file after 15 seconds and a repository scan after 180 seconds.
+
+When the repository limit is reached, the scanner stops the remaining files and still writes a SARIF report. That report contains the findings from files that finished. Files that did not finish are recorded as incomplete, and the scan exits with code `1`. The action uploads that report when a report was written, then fails the job. A timeout is therefore a failed scan with a partial report.
+
+Large repositories can reach the repository limit. Narrow `files`, or scan packages in separate jobs, when a full-repository scan times out.
 
 ## License
 
