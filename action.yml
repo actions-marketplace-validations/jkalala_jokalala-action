@@ -20,7 +20,7 @@ inputs:
     required: false
     default: 'rust'
   offline:
-    description: 'Run the local analyzer without sending scan data over the network.'
+    description: 'Run the local analyzer without sending scan data. Installing the CLI still needs network access.'
     required: false
     default: 'false'
   no-llm:
@@ -64,7 +64,7 @@ inputs:
     required: false
     default: 'false'
   upload-artifact:
-    description: 'Save the SARIF report as a workflow artifact.'
+    description: 'Save the SARIF report as a workflow artifact. The report can include source excerpts.'
     required: false
     default: 'true'
   working-directory:
