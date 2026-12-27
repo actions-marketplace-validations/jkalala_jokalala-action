@@ -23,6 +23,7 @@ jobs:
         shell: bash
         run: |
           node .github/fixtures.js
+          node .github/run.test.js
 
       - name: Scan clean file
         id: clean
@@ -42,6 +43,26 @@ jobs:
           upload-artifact: 'true'
           sarif-file: failing-results.sarif
 
+      - name: Scan empty directory with allow-empty
+        id: empty
+        uses: ./
+        with:
+          working-directory: fixtures
+          files: empty-dir
+          allow-empty: 'true'
+          upload-artifact: 'false'
+          sarif-file: empty-results.sarif
+
+      - name: Scan a path that contains spaces
+        id: spaced
+        uses: ./
+        with:
+          working-directory: fixtures
+          files: |
+            path with spaces/safe.py
+          upload-artifact: 'false'
+          sarif-file: spaced-results.sarif
+
       - name: Verify results
         shell: bash
         env:
@@ -49,13 +70,22 @@ jobs:
           BAD_CODE: ${{ steps.vulnerable.outputs.exit-code }}
           BAD_OUTCOME: ${{ steps.vulnerable.outcome }}
           BAD_REPORT: ${{ steps.vulnerable.outputs.sarif-file }}
+          EMPTY_CODE: ${{ steps.empty.outputs.exit-code }}
+          EMPTY_REPORT: ${{ steps.empty.outputs.sarif-file }}
+          SPACED_CODE: ${{ steps.spaced.outputs.exit-code }}
+          SPACED_REPORT: ${{ steps.spaced.outputs.sarif-file }}
         run: |
-          echo "clean=$CLEAN_CODE vulnerable=$BAD_CODE outcome=$BAD_OUTCOME"
+          echo "clean=$CLEAN_CODE vulnerable=$BAD_CODE outcome=$BAD_OUTCOME empty=$EMPTY_CODE spaced=$SPACED_CODE"
           test "$CLEAN_CODE" = "0"
           test "$BAD_CODE" = "1"
           test "$BAD_OUTCOME" = "failure"
           test -f "$BAD_REPORT"
           node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if (!r.runs?.[0]?.results?.length) process.exit(1)" "$BAD_REPORT"
+          test "$EMPTY_CODE" = "0"
+          test -f "$EMPTY_REPORT"
+          node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if (r.version !== '2.1.0' || !Array.isArray(r.runs?.[0]?.results)) process.exit(1)" "$EMPTY_REPORT"
+          test "$SPACED_CODE" = "0"
+          test -f "$SPACED_REPORT"
 
   code-scanning:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository

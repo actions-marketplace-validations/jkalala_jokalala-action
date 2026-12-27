@@ -16,8 +16,44 @@ jobs:
         run: node .github/fixtures.js
 
       - name: Scan with jkalala/jokalala-action@v1
+        id: clean
         uses: jkalala/jokalala-action@v1
         with:
           working-directory: fixtures
           files: clean.py
           upload-artifact: 'false'
+
+      - name: Scan empty directory with allow-empty
+        id: empty
+        uses: jkalala/jokalala-action@v1
+        with:
+          working-directory: fixtures
+          files: empty-dir
+          allow-empty: 'true'
+          upload-artifact: 'false'
+          sarif-file: empty-results.sarif
+
+      - name: Scan a path that contains spaces
+        id: spaced
+        uses: jkalala/jokalala-action@v1
+        with:
+          working-directory: fixtures
+          files: |
+            path with spaces/safe.py
+          upload-artifact: 'false'
+          sarif-file: spaced-results.sarif
+
+      - name: Verify published v1 results
+        env:
+          CLEAN_CODE: ${{ steps.clean.outputs.exit-code }}
+          EMPTY_CODE: ${{ steps.empty.outputs.exit-code }}
+          EMPTY_REPORT: ${{ steps.empty.outputs.sarif-file }}
+          SPACED_CODE: ${{ steps.spaced.outputs.exit-code }}
+          SPACED_REPORT: ${{ steps.spaced.outputs.sarif-file }}
+        run: |
+          echo "clean=$CLEAN_CODE empty=$EMPTY_CODE spaced=$SPACED_CODE"
+          test "$CLEAN_CODE" = "0"
+          test "$EMPTY_CODE" = "0"
+          test -f "$EMPTY_REPORT"
+          test "$SPACED_CODE" = "0"
+          test -f "$SPACED_REPORT"

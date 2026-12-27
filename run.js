@@ -163,15 +163,37 @@ function policyArgs() {
 }
 
 function parseFiles(raw) {
-  const text = (raw || '').trim();
+  const original = raw || '';
+  const text = original.trim();
   if (!text) fail('files must contain at least one path or glob.');
-  const files = /[\r\n]/.test(text)
-    ? text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+  // GitHub multiline inputs keep a trailing newline. Check the original value
+  // so a single path with spaces is not split after trim removes that newline.
+  const files = /[\r\n]/.test(original)
+    ? original.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
     : text.split(/\s+/);
   for (const file of files) {
     if (file.startsWith('-')) fail(`Invalid scan path ${file}: paths cannot start with '-'.`);
   }
   return files;
+}
+
+function writeEmptySarif(report) {
+  const payload = {
+    $schema: 'https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json',
+    version: '2.1.0',
+    runs: [{
+      tool: {
+        driver: {
+          name: 'Jokalala Security Analyzer',
+          informationUri: 'https://jokalala.com',
+          rules: [],
+        },
+      },
+      results: [],
+      invocations: [{ executionSuccessful: true }],
+    }],
+  };
+  fs.writeFileSync(report, `${JSON.stringify(payload)}\n`);
 }
 
 function scan() {
@@ -226,7 +248,13 @@ function scan() {
 
   const env = { ...process.env };
   if (!env.JOKALALA_API_KEY) delete env.JOKALALA_API_KEY;
-  const result = spawnSync(process.execPath, [cli, ...args], { stdio: 'inherit', env });
+  const result = spawnSync(process.execPath, [cli, ...args], {
+    encoding: 'utf8',
+    env,
+    maxBuffer: 50 * 1024 * 1024,
+  });
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
   let code = result.status;
   if (result.error) {
     console.error(`::error::Failed to run jokalala-cli: ${result.error.message}`);
@@ -236,7 +264,15 @@ function scan() {
     code = 2;
   }
 
-  const exists = fs.existsSync(report) && fs.lstatSync(report).isFile();
+  let exists = fs.existsSync(report) && fs.lstatSync(report).isFile();
+  // jokalala-cli --allow-empty exits without writing --output-file. The npm
+  // wrapper then fail-closes with exit 2 because the SARIF artifact is missing.
+  const combined = `${result.stdout || ''}\n${result.stderr || ''}`;
+  if (allowEmpty && !exists && /No files found to scan/.test(combined)) {
+    writeEmptySarif(report);
+    exists = true;
+    code = 0;
+  }
   if (code === 0 && !exists) {
     console.error('::error::jokalala-cli did not produce a SARIF report.');
     code = 2;
@@ -263,8 +299,12 @@ function finish() {
   process.exit(Number(raw));
 }
 
-const mode = process.argv[2];
-if (mode === 'install') install();
-else if (mode === 'scan') scan();
-else if (mode === 'finish') finish();
-else fail('Unknown action phase.');
+if (require.main === module) {
+  const mode = process.argv[2];
+  if (mode === 'install') install();
+  else if (mode === 'scan') scan();
+  else if (mode === 'finish') finish();
+  else fail('Unknown action phase.');
+}
+
+module.exports = { parseFiles, writeEmptySarif };
