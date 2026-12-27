@@ -51,7 +51,7 @@ function findNpm() {
 function install() {
   const version = (process.env.JK_CLI_VERSION || '').trim();
   if (!/^(latest|[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)$/.test(version)) {
-    fail('cli-version must be an exact version such as 0.4.2, or latest.');
+    fail('cli-version must be an exact version such as 0.4.3, or latest.');
   }
   const prefix = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'jokalala-action-'));
   const result = spawnSync(process.execPath, [
