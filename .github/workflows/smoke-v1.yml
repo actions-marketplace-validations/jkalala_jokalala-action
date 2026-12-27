@@ -1,0 +1,23 @@
+name: Smoke published v1
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create fixtures
+        run: node .github/fixtures.js
+
+      - name: Scan with jkalala/jokalala-action@v1
+        uses: jkalala/jokalala-action@v1
+        with:
+          working-directory: fixtures
+          files: clean.py
+          upload-artifact: 'false'
