@@ -4,7 +4,7 @@ Run [jokalala-cli](https://www.npmjs.com/package/jokalala-cli) in GitHub Actions
 
 By default the scan runs locally with the Rust backend. No API key is required.
 
-The action installs `jokalala-cli` 0.4.3, scans the paths you specify, saves the SARIF report as a workflow artifact, and then applies the severity gate. The report is uploaded even when the scan finds blocking issues, because the gate runs after the upload steps.
+The action installs `jokalala-cli` 0.4.3, scans the paths you specify with `--fail-on-parse`, saves the SARIF report as a workflow artifact, and then applies the severity gate. The report is uploaded even when the scan finds blocking issues, because the gate runs after the upload steps.
 
 ## Requirements
 
