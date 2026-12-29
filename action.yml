@@ -42,7 +42,7 @@ inputs:
   cli-version:
     description: 'Version of the jokalala-cli npm package to install.'
     required: false
-    default: '0.4.3'
+    default: '0.4.4'
   diff-base:
     description: 'Trusted Git revision from which to read scanner policy. Detected automatically when empty.'
     required: false

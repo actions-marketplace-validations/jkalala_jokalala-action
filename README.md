@@ -4,7 +4,7 @@ Run [jokalala-cli](https://www.npmjs.com/package/jokalala-cli) in GitHub Actions
 
 By default the scan runs locally with the Rust backend. No API key is required.
 
-The action installs `jokalala-cli` 0.4.3, scans the paths you specify with `--fail-on-parse`, saves the SARIF report as a workflow artifact, and then applies the severity gate. The report is uploaded even when the scan finds blocking issues, because the gate runs after the upload steps.
+The action installs `jokalala-cli` 0.4.4, scans the paths you specify with `--fail-on-parse`, saves the SARIF report as a workflow artifact, and then applies the severity gate. The report is uploaded even when the scan finds blocking issues, because the gate runs after the upload steps.
 
 ## Requirements
 
@@ -136,7 +136,7 @@ Dependency auditing is off by default. Set `sca: 'true'` to query OSV. `sca: 'tr
 | `sca` | `false` | Enable dependency auditing through OSV. |
 | `api-key` | Empty | Jokalala cloud API key. Required when `backend` is `cloud`. Store it in a repository secret. |
 | `api-url` | `https://jokalala.com` | Cloud API base URL. |
-| `cli-version` | `0.4.3` | Exact npm version of `jokalala-cli`, or `latest`. |
+| `cli-version` | `0.4.4` | Exact npm version of `jokalala-cli`, or `latest`. |
 | `diff-base` | Automatic | Trusted Git revision from which to read scanner policy. |
 | `allow-worktree-policy` | `false` | Read scanner policy from the current working tree. Enable this only for trusted code. |
 | `allow-empty` | `false` | Succeed when the selected paths contain no supported source files. |
@@ -166,7 +166,7 @@ The action step fails when `exit-code` is not `0`. Read the outputs from an earl
 
 ## Time limits
 
-`jokalala-cli` 0.4.3 stops a single file after 15 seconds and a repository scan after 180 seconds.
+`jokalala-cli` 0.4.4 stops a single file after 15 seconds and a repository scan after 180 seconds.
 
 When the repository limit is reached, the scanner stops the remaining files and still writes a SARIF report. That report contains the findings from files that finished. Files that did not finish are recorded as incomplete, and the scan exits with code `1`. The action uploads that report when a report was written, then fails the job. A timeout is therefore a failed scan with a partial report.
 
