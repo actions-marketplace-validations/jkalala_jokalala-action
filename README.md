@@ -4,7 +4,11 @@ Run [jokalala-cli](https://www.npmjs.com/package/jokalala-cli) in GitHub Actions
 
 By default the scan runs locally with the Rust backend. No API key is required.
 
-The action installs `jokalala-cli` 0.4.4, scans the paths you specify with `--fail-on-parse`, saves the SARIF report as a workflow artifact, and then applies the severity gate. The report is uploaded even when the scan finds blocking issues, because the gate runs after the upload steps.
+The current `v1` release is `1.0.4` at commit `69f86e366e7db9be3c214c1c98792c0c458b14e3`. It installs `jokalala-cli` `0.4.4` from npm, scans the paths you specify with `--fail-on-parse`, saves the SARIF report as a workflow artifact, and then applies the severity gate. The report is uploaded even when the scan finds blocking issues, because the gate runs after the upload steps.
+
+`0.4.5` is not published on npm. The source repository `jkalala/jokalala` is private, so this action installs the CLI from the public npm package.
+
+Other published CLI channels: npm `0.4.4`, GitHub Releases `0.4.4` on [jkalala/jokalala-releases](https://github.com/jkalala/jokalala-releases/releases/tag/cli-v0.4.4), Scoop `0.4.4`, Homebrew `0.4.4`, GHCR `0.4.3`, PyPI `0.4.0`. WinGet has no community package.
 
 ## Requirements
 
@@ -14,7 +18,7 @@ The action installs `jokalala-cli` 0.4.4, scans the paths you specify with `--fa
 - For `backend: cloud`, a Jokalala API key stored in a repository secret.
 - For `upload-sarif: 'true'`, the workflow permission `security-events: write`.
 
-Supported runners include Linux, Windows, and macOS, on x64 and ARM64, matching the published `jokalala-cli` binaries.
+Published `jokalala-cli` `0.4.4` archives exist for Linux, Windows, and macOS, on x64 and ARM64. This README does not record a native ARM clean-install of the action.
 
 The local analyzer scans JavaScript, TypeScript, Python, Java, Groovy, C#, Go, Rust, Ruby, PHP, C, and C++.
 
@@ -44,10 +48,10 @@ jobs:
           fail-on: high
 ```
 
-`@v1` follows the latest v1 release. For stricter supply-chain control, pin the action to the full commit SHA of a release tag:
+`@v1` follows the latest v1 release. For stricter supply-chain control, pin the action to the full commit SHA of `v1.0.4`:
 
 ```yaml
-- uses: jkalala/jokalala-action@0123456789abcdef0123456789abcdef01234567 # replace with the release commit
+- uses: jkalala/jokalala-action@69f86e366e7db9be3c214c1c98792c0c458b14e3 # v1.0.4
 ```
 
 ## Upload to GitHub Code Scanning
